@@ -128,7 +128,7 @@ def grab(payload):
     try:
         if mode == "stealth":
             try:
-                page = StealthyFetcher.fetch(url, headless=True, timeout=timeout)
+                page = StealthyFetcher.fetch(url, headless=True, timeout=timeout * 1000)  # Scrapling stealth timeout is in milliseconds
             except TypeError:
                 page = StealthyFetcher.fetch(url, headless=True)
         else:
