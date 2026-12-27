@@ -1,8 +1,8 @@
 {
   "name": "dsh-drawai-openmotion-kit",
-  "version": "0.1.7",
+  "version": "0.1.7-t1",
   "type": "module",
-  "description": "OpenMotion 工具兼容补充包：5 项技能 + om_frame_measure + om_web_grab（Scrapling 网页抓取/素材采集；安装器预装、运行时兜底）",
+  "description": "[实验/测试版] OpenMotion 工具兼容补充包：5 项技能 + om_frame_measure + om_web_grab（Scrapling 网页抓取/素材采集；安装器预装、运行时兜底）。个人自用测试版，功能不全、可能有 bug，仅供朋友测试，请勿用于生产",
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",

@@ -3,6 +3,8 @@ name: drawai-om-materials
 description: 为 DrawAI 动效/画面收集、生成、整理并导入素材（图片/视频/纹理/音乐/参考帧），记录来源与许可，保证可追溯。（动效/视频任务与 drawai-om-workflow 联动：按需调用 DrawAI 与 OpenMotion 两边全部相关功能，不单独用一边）
 ---
 
+> **⚠️ 实验 / 测试版**：本技能所属的 dsh-drawai-openmotion-kit 是作者个人自用的测试版，功能不全、可能有 bug、未经充分测试，不保证稳定；仅供熟悉情况的朋友测试，请勿用于生产环境、重要数据或无人值守任务，使用风险自担。遇到问题可反馈但不保证修复。
+
 # drawai-om-materials — 素材
 
 ## 联动（必读，动效/视频类任务）

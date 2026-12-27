@@ -3,6 +3,8 @@ name: drawai-om-workflow
 description: 动效/视频/成片任务总流程（DrawAI × OpenMotion 联动）：盘点并调用两边所有与本任务相关的功能（DrawAI 画布/剪辑工作台/风格/素材/预览 + OpenMotion 模版库/素材/参考/量帧），不允许只单独调用某一边。
 ---
 
+> **⚠️ 实验 / 测试版**：本技能所属的 dsh-drawai-openmotion-kit 是作者个人自用的测试版，功能不全、可能有 bug、未经充分测试，不保证稳定；仅供熟悉情况的朋友测试，请勿用于生产环境、重要数据或无人值守任务，使用风险自担。遇到问题可反馈但不保证修复。
+
 # drawai-om-workflow — 动效/视频总流程（DrawAI × OpenMotion 联动）
 
 ## 联动原则
