@@ -1,6 +1,6 @@
 {
   "name": "dsh-drawai-openmotion-kit",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "type": "module",
   "description": "OpenMotion 工具兼容补充包：5 项技能 + om_frame_measure + om_web_grab（Scrapling 网页抓取/素材采集；安装器预装、运行时兜底）",
   "main": "lib/index.js",

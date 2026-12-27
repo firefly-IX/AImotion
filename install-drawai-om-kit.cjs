@@ -153,103 +153,28 @@ async function ensureFfmpeg() {
 }
 
 async function ensureScrapling() {
-  if (SKIP_SCRAPLING) { console.log('scrapling: skipped (--skip-scrapling)'); return false }
-  const isWin = process.platform === 'win32'
-  const venvDir = path.join(OM_HOME, 'scrapling-venv')
-  const venvPy = isWin ? path.join(venvDir, 'Scripts', 'python.exe') : path.join(venvDir, 'bin', 'python3')
-  const venvCli = isWin ? path.join(venvDir, 'Scripts', 'scrapling.exe') : path.join(venvDir, 'bin', 'scrapling')
-  const libsDir = path.join(OM_HOME, 'scrapling-libs')
-  const tmpDir = path.join(OM_HOME, 'tmp')
-  const cfgPath = path.join(OM_HOME, 'scrapling.json')
-  const tmpEnv = { TEMP: tmpDir, TMP: tmpDir, TMPDIR: tmpDir }
-  const probe = (py, extra) => {
-    if (!py) return ''
-    try {
-      const r = spawnSync(py, ['-c', 'import scrapling; print("OMSCRAPLING_OK", getattr(scrapling, "__version__", ""))'], {
-        stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', timeout: 60000, windowsHide: true,
-        env: { ...process.env, ...(extra || {}) },
-      })
-      if (!r.error && r.status === 0 && String(r.stdout || '').includes('OMSCRAPLING_OK')) {
-        const m = /OMSCRAPLING_OK\s*(\S*)/.exec(String(r.stdout))
-        return (m && m[1]) || 'unknown'
-      }
-    } catch {}
-    return ''
-  }
-  const writeCfg = (cfg) => {
-    try { fs.mkdirSync(OM_HOME, { recursive: true }); fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8') } catch {}
-  }
-  const candidates = []
-  if (process.env.OM_SCRAPLING_PYTHON) candidates.push({ py: process.env.OM_SCRAPLING_PYTHON, env: {} })
-  try {
-    const j = JSON.parse(fs.readFileSync(cfgPath, 'utf8'))
-    if (j && j.python) candidates.push({ py: j.python, env: j.pythonpath ? { PYTHONPATH: j.pythonpath } : {} })
-  } catch {}
-  if (fs.existsSync(venvPy)) candidates.push({ py: venvPy, env: {} })
-  if (fs.existsSync(libsDir)) {
-    for (const py of [process.env.OM_KIT_PYTHON, 'python', 'python3'].filter(Boolean)) candidates.push({ py, env: { ...tmpEnv, PYTHONPATH: libsDir } })
-  }
-  for (const py of [process.env.OM_KIT_PYTHON, 'python', 'python3'].filter(Boolean)) candidates.push({ py, env: tmpEnv })
-  for (const c of candidates) {
-    const ver = probe(c.py, c.env)
-    if (ver) {
-      const cfg = { python: c.py, mode: c.py === venvPy ? 'venv' : 'external', version: ver, spec: SCRAPLING_SPEC, source: 'existing', installed_at: new Date().toISOString() }
-      if (c.env && c.env.PYTHONPATH) cfg.pythonpath = c.env.PYTHONPATH
-      writeCfg(cfg)
-      console.log('scrapling: using existing ' + ver + ' at ' + c.py)
-      if (ver !== SCRAPLING_VERSION) console.warn('warning: scrapling ' + ver + ' in use; pinned version is ' + SCRAPLING_VERSION)
-      return true
-    }
-  }
-  const basePy = (() => {
-    const list = []
-    if (process.env.OM_KIT_PYTHON) list.push(process.env.OM_KIT_PYTHON)
-    try {
-      const root = path.join(os.homedir(), '.dsh', 'dsh-runtimes')
-      for (const name of fs.readdirSync(root)) {
-        const p = isWin ? path.join(root, name, 'dependencies', 'python', 'python.exe') : path.join(root, name, 'dependencies', 'python', 'bin', 'python3')
-        if (fs.existsSync(p)) list.push(p)
-      }
-    } catch {}
-    if (isWin) { list.push('python', 'python3', 'py') } else { list.push('python3', 'python') }
-    for (const py of list) {
-      try {
-        const r = spawnSync(py, ['--version'], { stdio: 'ignore', timeout: 30000, windowsHide: true })
-        if (!r.error && r.status === 0) return py
-      } catch {}
-    }
-    return ''
-  })()
-  if (!basePy) {
-    console.warn('WARNING: no Python interpreter found; Scrapling not preinstalled. om_web_grab will try to bootstrap on first use (set OM_KIT_PYTHON and rerun this installer).')
+  if (SKIP_SCRAPLING) {
+    console.log('scrapling: skipped (--skip-scrapling)')
     return false
   }
-  console.log('scrapling: installing pinned ' + SCRAPLING_SPEC + ' into ' + venvDir + ' (may take a few minutes) ...')
   try {
-    fs.mkdirSync(tmpDir, { recursive: true })
-    const env = { ...process.env, ...tmpEnv }
-    if (!fs.existsSync(venvPy)) {
-      const v = spawnSync(basePy, ['-m', 'venv', venvDir], { stdio: 'inherit', timeout: 300000, env, windowsHide: true })
-      if (v.error || v.status !== 0) throw new Error('venv creation failed (status=' + v.status + ')')
+    const { pathToFileURL } = require('node:url')
+    const mod = await import(pathToFileURL(path.join(KIT_DIR, 'lib', 'scrapling.mjs')).href)
+    if (typeof mod.ensureScraplingEnv !== 'function') {
+      console.warn('scrapling: WARN lib/scrapling.mjs has no ensureScraplingEnv(); skipping')
+      return false
     }
-    const pip = spawnSync(venvPy, ['-m', 'pip', 'install', '--disable-pip-version-check', '--no-cache-dir', SCRAPLING_SPEC], { stdio: 'inherit', timeout: 1200000, env, windowsHide: true })
-    if (pip.error || pip.status !== 0) throw new Error('pip install failed (status=' + pip.status + ')')
-    const ver = probe(venvPy, tmpEnv)
-    if (!ver) throw new Error('import probe failed after pip install')
-    writeCfg({ python: venvPy, mode: 'venv', version: ver, spec: SCRAPLING_SPEC, source: 'installed', installed_at: new Date().toISOString() })
-    console.log('scrapling: installed ' + ver + ' -> ' + venvPy)
-    if (WITH_BROWSER) {
-      console.log('scrapling: running "scrapling install" (browser runtime) ...')
-      const b = spawnSync(venvCli, ['install'], { stdio: 'inherit', timeout: 1200000, env, windowsHide: true })
-      if (b.error || b.status !== 0) console.warn('warning: browser install failed; stealth mode needs it later (run: ' + venvCli + ' install)')
-      else console.log('scrapling: browser runtime ready')
-    } else {
-      console.log('scrapling: browser runtime not installed; stealth mode needs it (rerun installer with --with-browser or run: ' + venvCli + ' install)')
+    const res = await mod.ensureScraplingEnv({ withBrowser: WITH_BROWSER })
+    if (!res || !res.ok) {
+      console.warn('scrapling: WARN setup failed; om_web_grab will retry on first use - ' + ((res && res.error) || 'unknown error'))
+      return false
     }
+    console.log('scrapling: ' + (res.origin === 'existing' ? 'reusing existing' : 'setup complete') + ' (' + res.mode + ')')
+    console.log('scrapling: python = ' + res.python)
+    if (WITH_BROWSER) console.log('scrapling: browser = ' + res.browser)
     return true
-  } catch (e) {
-    console.warn('WARNING: Scrapling preinstall failed: ' + String((e && e.message) || e))
-    console.warn('  plugin installed anyway; om_web_grab will retry bootstrap on first use.')
+  } catch (err) {
+    console.warn('scrapling: WARN setup error; om_web_grab will retry on first use - ' + String((err && err.message) || err))
     return false
   }
 }

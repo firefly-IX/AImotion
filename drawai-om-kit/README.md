@@ -30,7 +30,7 @@ DrawAI × OpenMotion 联动套件（DeepSeek Harness 插件）：**5 个技能 +
 - `engines.dsh`：`>=0.2.0-rc.1 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0`；Node ≥ 20
 - 已安装 `dsh-drawai`
 - `om_frame_measure` 用的 ffmpeg/ffprobe 由安装器自动下载到 `%USERPROFILE%\.dsh\openmotion-kit\ffmpeg\bin`（也可用 `OM_FFMPEG` / `OM_FFPROBE` 环境变量或 PATH 提供）
-- `om_web_grab` 需要联网 + Python 3.10+（供 Scrapling 使用，见下）；`stealth` 模式另需浏览器运行时
+- `om_web_grab` 需要联网；缺少 Python 时插件会自动准备环境（Windows x64 自动下载便携 Python 3.12.10，见下），首次准备约需数分钟；`stealth` 模式另需浏览器运行时
 
 ## 安装（离线）
 
@@ -51,14 +51,16 @@ node test\test.mjs
 
 通过时输出 `TEST-OK ...`。测试用 ffmpeg 现场生成黑白帧，检查 5 个技能、2 个工具、量帧结果与 `om_web_grab` 的 URL 校验。
 
-## Scrapling（om_web_grab）混合安装（0.1.4）
+## Scrapling（om_web_grab）自动准备环境（0.1.5）
 
-- 安装器默认探测并尽量预装锁定版本 `scrapling[fetchers]==0.5.4` 到 `%OM_KIT_HOME%\scrapling-venv`；成功则记录到 `scrapling.json`。
-- 已有可用环境（`OM_SCRAPLING_PYTHON` / `scrapling.json` / `scrapling-venv` / PATH）时直接复用，不重复安装。
-- 预装是 best-effort：没网或找不到 Python 时只打印 WARNING，不影响插件安装；首次调用 `om_web_grab` 时运行期再兜底安装（同一个 0.5.4 pin，失败再退 `--target scrapling-libs`）。
-- `node install-drawai-om-kit.cjs install --skip-scrapling` 跳过预装；`--with-browser` 在装完后运行 `scrapling install` 安装浏览器运行时（stealth 模式需要）。
+- 锁定版本 `scrapling[fetchers]==0.5.4`；`om_web_grab` 的底层依赖，不是独立插件，也不会注册全局 `scrapling` 命令。
+- **已有可用环境时直接复用**：`OM_SCRAPLING_PYTHON` / `scrapling.json` / `%OM_KIT_HOME%\scrapling-venv` / `%OM_KIT_HOME%\scrapling-libs` / DSH 自带 Python（`~/.dsh/dsh-runtimes/*/dependencies/python/python.exe`）/ PATH 中的 `python`/`python3`。
+- **零 Python 环境也能装**（Windows x64）：找不到 Python 3.10+ 时自动下载官方便携版 Python 3.12.10 到 `%OM_KIT_HOME%\python-embed`，启用 `site` + `Lib\site-packages`，下载 `get-pip.py` 安装 pip，再把 Scrapling 装进该 Python；之后 `scrapling.json` 记录 `mode=embed`，无需用户改 PATH。非 Windows x64 或下载失败时给出明确提示，首次调用 `om_web_grab` 时再试。
+- **加速**：优先新建 venv；pip 默认走清华镜像（`https://pypi.tuna.tsinghua.edu.cn/simple`），失败回退 `https://pypi.org/simple`，可用 `OM_KIT_PYPI_INDEX`（逗号分隔）覆盖；使用本地缓存 `%OM_KIT_HOME%\cache\pip`；已安装/探测通过时不重复安装；`OM_KIT_GETPIP_URL` 可覆盖 get-pip.py 地址。
+- 预装是 best-effort：没网或失败只打印 WARNING 并保留 `om_web_grab` 的运行时兜底；`--skip-scrapling` 跳过预装；`--with-browser` 在装完后安装浏览器运行时（stealth 模式需要）。
 - 复用现有 Python 环境（Windows 示例）：先 `set OM_SCRAPLING_PYTHON=C:\path\to\venv\Scripts\python.exe` 再运行安装器。
 - 升级：新包解压后重跑 `node install-drawai-om-kit.cjs install`（幂等）。Scrapling pin 随插件版本走；`scrapling.json` 记录 version/spec，重跑安装器会按新 pin 处理。安装器本身的更新需要随新包发布。
+
 
 ## 回滚
 
