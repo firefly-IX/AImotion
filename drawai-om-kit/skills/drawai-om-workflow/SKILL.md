@@ -14,7 +14,7 @@ description: 动效/视频/成片任务总流程（DrawAI × OpenMotion 联动�
 
 ## 第 0 步：工具就绪
 - 工具列表没有 om_frame_measure 时：plugin_console_tool_search 搜索 → plugin_console_tool_activate 激活 → 再调用；仍不行就提示用户重启 DSH。
-- 工具列表没有 om_web_grab 时同理先搜索激活；首次调用会自动把 scrapling[fetchers] 装进 `%USERPROFILE%\.dsh\openmotion-kit\scrapling-venv`（需宿主机有 Python 3.10+ 且联网，可能耗时数分钟到几十分钟）；没有 Python 时先请用户装 Python 或设置 `OM_KIT_PYTHON`；`stealth` 模式另需浏览器。
+- 工具列表没有 om_web_grab 时同理先搜索激活；首次调用自动准备依赖：默认 fetcher 只装 `curl_cffi`（pip `--target`，不建 venv，无需浏览器；无 Python 时 Windows x64 自动补便携 Python 3.12.10；优先用 DSH 自带 Python）；`stealth` 模式才懒装 `scrapling[fetchers]==0.5.4` 与浏览器（约数百 MB，可能数分钟），可设 `OM_KIT_STEALTH_NO_BROWSER=1` 跳过浏览器；Node 用 DSH 自带，无需另装。
 - om_frame_measure 依赖 ffmpeg/ffprobe：安装脚本会先检测现有可用版本（不重复装），缺失时自动安装到 `%USERPROFILE%\.dsh\openmotion-kit\ffmpeg\`；如果工具报 not found，提示用户重跑安装脚本或设置 `FFMPEG_PATH` / `FFPROBE_PATH`。
 - 确认 motion_* / diagram_* / mg_style 与 om_web_grab 工具可用；缺失时告知用户。
 

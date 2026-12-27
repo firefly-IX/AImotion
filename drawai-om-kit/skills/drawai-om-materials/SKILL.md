@@ -11,7 +11,7 @@ description: 为 DrawAI 动效/画面收集、生成、整理并导入素材（�
 - OpenMotion 侧：随插件自带模版库（`%USERPROFILE%\\.dsh\\openmotion-kit\\openmotion\\` 下 templates、template-library、docs、skills、openmotion.md；只读参考，不运行其中脚本）、测量工具（om_frame_measure）、网页抓取工具（om_web_grab）；模板相关做法见 drawai-om-template。
 - 先加载 drawai-om-workflow 总流程，再按需加载本套件的 drawai-om-template / drawai-om-recreate / drawai-om-materials / drawai-om-director，以及 DrawAI 自带的 drawai-video / drawai-canvas 技能。
 - 工具列表里没有 om_frame_measure 时：先 plugin_console_tool_search 搜索 → plugin_console_tool_activate 激活；仍不行就提示用户重启 DSH。
-- 工具列表里没有 om_web_grab 时同样先搜索激活；首次调用会自动准备 Scrapling 环境（优先复用现有 Python 建 venv / pip --target；Windows x64 无 Python 3.10+ 时自动下载便携 Python 3.12.10 到 `%OM_KIT_HOME%\python-embed` 并安装；pip 先走清华镜像并带本地缓存）。
+- 工具列表里没有 om_web_grab 时同样先搜索激活；首次调用会自动准备抓取依赖（默认只装 curl_cffi 到 `%OM_KIT_HOME%/site`，不建 venv；优先复用 DSH 自带 Python，Windows x64 无 Python 3.10+ 时自动下载便携 Python 3.12.10 到 `%OM_KIT_HOME%/python-embed`；pip 走清华镜像并带本地缓存；stealth 模式才懒装 scrapling[fetchers]==0.5.4 和浏览器）。
 
 ## 先查已有的
 - `motion_assets action:list` 看工程已有素材；`motion_assets action:library` 按 `query`/`category` 搜本地库；`motion_project open` 看工程目录。

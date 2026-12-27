@@ -18,6 +18,7 @@ const OM_HOME = process.env.OM_KIT_HOME || path.join(os.homedir(), '.dsh', 'open
 const PKG_NAME = 'dsh-drawai-openmotion-kit'
 const kitPkg = JSON.parse(fs.readFileSync(path.join(KIT_DIR, 'package.json'), 'utf8'))
 const PKG_VERSION = kitPkg.version
+const DEP_SPEC = process.env.OM_KIT_DEP_SPEC || `https://github.com/firefly-IX/AImotion/releases/download/v${PKG_VERSION}/dsh-drawai-openmotion-kit-${PKG_VERSION}.tgz`
 const FLAGS = new Set(process.argv.slice(3).map((s) => s.toLowerCase()))
 const SKIP_SCRAPLING = FLAGS.has('--skip-scrapling')
 const WITH_BROWSER = FLAGS.has('--with-browser')
@@ -189,11 +190,10 @@ async function ensureScrapling() {
     }
     copyDir(KIT_DIR, DEST)
     copyResources()
-    await ensureFfmpeg()
-    await ensureScrapling()
+    await Promise.all([ensureFfmpeg(), ensureScrapling()])
     const pkg = JSON.parse(fs.readFileSync(PROFILE_PKG, 'utf8'))
     pkg.dependencies = pkg.dependencies || {}
-    pkg.dependencies[PKG_NAME] = PKG_VERSION
+    pkg.dependencies[PKG_NAME] = DEP_SPEC
     pkg.dsh = pkg.dsh || {}
     pkg.dsh.profile = pkg.dsh.profile || {}
     const bundles = Array.isArray(pkg.dsh.profile.bundles) ? pkg.dsh.profile.bundles : []

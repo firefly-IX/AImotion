@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Scrapling bridge for dsh-drawai-openmotion-kit.
+"""Scrapling/curl_cffi bridge for dsh-drawai-openmotion-kit.
 
 Reads a JSON payload (path in argv[1], or stdin if missing/'-'), fetches the
-URL with Scrapling's Fetcher or StealthyFetcher, extracts text/links/images and
-prints ONE line: OMGRAB_JSON:{...}. Only http/https URLs are accepted and the
-page content is returned as data only.
+URL and extracts text/links/images, then prints ONE line: OMGRAB_JSON:{...}.
+Only http/https URLs are accepted and the page content is returned as data only.
+
+Modes:
+  - fetcher (default): curl_cffi (lightweight, browser-impersonated HTTP) +
+    stdlib HTMLParser for title/text/links/images. No browser, no Scrapling.
+  - stealth: Scrapling's StealthyFetcher (needs scrapling[fetchers]==0.5.4,
+    lazily installed by the host on first stealth use).
 """
 from __future__ import annotations
 
@@ -15,11 +20,19 @@ import re
 import sys
 import time
 from datetime import datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 PREFIX = "OMGRAB_JSON:"
 SKIP_SCHEMES = ("data:", "javascript:", "mailto:", "tel:", "blob:", "about:")
+TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+SKIP_TAGS = {"script", "style", "noscript", "template", "svg", "math", "head"}
+BLOCK_TAGS = {
+    "p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6",
+    "section", "article", "blockquote", "pre", "ul", "ol", "table",
+    "form", "header", "footer", "main", "nav", "aside", "figure", "figcaption",
+}
 
 
 def emit(obj):
@@ -58,6 +71,7 @@ def attr_urls(markup, tag, attr):
             out.append(html_lib.unescape(val))
     return out
 
+
 def norm_urls(base, values, limit):
     out = []
     seen = set()
@@ -76,6 +90,50 @@ def norm_urls(base, values, limit):
         if len(out) >= limit:
             break
     return out
+
+
+class _TextExtract(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.chunks = []
+        self._skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        t = tag.lower()
+        if t in SKIP_TAGS:
+            self._skip += 1
+        elif t in BLOCK_TAGS:
+            self.chunks.append("\n")
+
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t in SKIP_TAGS and self._skip > 0:
+            self._skip -= 1
+        elif t in BLOCK_TAGS:
+            self.chunks.append("\n")
+
+    def handle_data(self, data):
+        if self._skip <= 0:
+            self.chunks.append(data)
+
+
+def extract_text(html):
+    p = _TextExtract()
+    try:
+        p.feed(html or "")
+        p.close()
+    except Exception:
+        pass
+    return clean_text("".join(p.chunks))
+
+
+def extract_title(html):
+    m = TITLE_RE.search(html or "")
+    if m:
+        t = html_lib.unescape(m.group(1).strip())
+        if t:
+            return clean_text(t)
+    return ""
 
 
 def setup_ca():
@@ -101,6 +159,37 @@ def clamp_int(payload, name, default, low, high):
     return max(low, min(high, value))
 
 
+def fetch_fetcher(url, timeout):
+    """Lightweight default fetcher via curl_cffi (browser-impersonated HTTP)."""
+    try:
+        from curl_cffi import requests as cffi_requests
+    except Exception as exc:
+        return {
+            "ok": False,
+            "error": "curl_cffi import failed: %s: %s" % (exc.__class__.__name__, exc),
+            "hint": "Install lightweight fetch deps: python -m pip install curl_cffi",
+        }
+    try:
+        resp = cffi_requests.get(url, impersonate="chrome", timeout=timeout, allow_redirects=True)
+        status = int(getattr(resp, "status_code", 0) or 0)
+        final_url = str(getattr(resp, "url", None) or url)
+        html = str(getattr(resp, "text", "") or "")
+        return {"ok": True, "status": status, "url": final_url, "html": html}
+    except Exception as exc:
+        return {"ok": False, "error": "fetch failed: %s: %s" % (exc.__class__.__name__, exc)}
+
+
+def fetch_stealth(url, timeout):
+    from scrapling.fetchers import StealthyFetcher
+    try:
+        # Scrapling stealth timeout is in milliseconds.
+        page = StealthyFetcher.fetch(url, headless=True, timeout=timeout * 1000)
+    except TypeError:
+        page = StealthyFetcher.fetch(url, headless=True)
+    final_url = str(getattr(page, "url", None) or url)
+    return {"ok": True, "status": int(getattr(page, "status", 0) or 0), "url": final_url, "html": str(getattr(page, "html_content", "") or "")}
+
+
 def grab(payload):
     started = time.time()
     url = str(payload.get("url") or "").strip()
@@ -114,58 +203,30 @@ def grab(payload):
     max_text = clamp_int(payload, "max_text", 8000, 100, 20000)
 
     setup_ca()
-    try:
-        from scrapling.fetchers import Fetcher, StealthyFetcher
-    except Exception as exc:
-        return {
-            "ok": False,
-            "mode": mode,
-            "url": url,
-            "error": "scrapling import failed: %s: %s" % (exc.__class__.__name__, exc),
-            "hint": "Install Scrapling into this Python: python -m pip install \"scrapling[fetchers]\"",
-        }
 
-    try:
-        if mode == "stealth":
-            try:
-                page = StealthyFetcher.fetch(url, headless=True, timeout=timeout * 1000)  # Scrapling stealth timeout is in milliseconds
-            except TypeError:
-                page = StealthyFetcher.fetch(url, headless=True)
-        else:
-            page = Fetcher.get(url, timeout=timeout)
-    except Exception as exc:
-        return {
-            "ok": False,
-            "mode": mode,
-            "url": url,
-            "error": "fetch failed: %s: %s" % (exc.__class__.__name__, exc),
-        }
+    if mode == "stealth":
+        try:
+            fetched = fetch_stealth(url, timeout)
+        except Exception as exc:
+            return {
+                "ok": False,
+                "mode": mode,
+                "url": url,
+                "error": "scrapling stealth import/fetch failed: %s: %s" % (exc.__class__.__name__, exc),
+                "hint": "Install Scrapling stealth deps: python -m pip install \"scrapling[fetchers]==0.5.4\"",
+            }
+    else:
+        fetched = fetch_fetcher(url, timeout)
 
-    status = 0
-    try:
-        status = int(getattr(page, "status", 0) or 0)
-    except Exception:
-        pass
-    final_url = str(getattr(page, "url", None) or url)
+    if not fetched.get("ok"):
+        return {"ok": False, "mode": mode, "url": url, "error": fetched.get("error"), "hint": fetched.get("hint")}
 
-    title = ""
-    try:
-        title = clean_text(page.css("title::text").get())
-    except Exception:
-        pass
+    html = fetched.get("html", "") or ""
+    final_url = fetched.get("url", url)
+    status = fetched.get("status", 0)
 
-    text = ""
-    try:
-        text = clean_text(page.get_all_text(ignore_tags=("script", "style")))
-    except Exception:
-        pass
-
-    html = ""
-    try:
-        html = str(getattr(page, "html_content", "") or "")
-    except Exception:
-        html = ""
-
+    title = extract_title(html)
+    text = extract_text(html)
     raw_links = attr_urls(html, "a", "href")
     raw_images = attr_urls(html, "img", "src")
     links = norm_urls(final_url, raw_links, max_links)
