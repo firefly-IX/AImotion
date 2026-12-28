@@ -62,7 +62,7 @@ node test\test.mjs
 
 ## Scrapling（om_web_grab）自动准备环境（0.1.5+）
 
-- 0.1.6：修复 stealth 模式 	imeout 单位（工具参数为秒，Scrapling 的 StealthyFetcher 按毫秒处理，已乘 1000）。
+- 0.1.6：修复 stealth 模式 timeout 单位（工具参数为秒，Scrapling 的 StealthyFetcher 按毫秒处理，已乘 1000）。
 - 锁定版本 `scrapling[fetchers]==0.5.4`；`om_web_grab` 的底层依赖，不是独立插件，也不会注册全局 `scrapling` 命令。
 - **已有可用环境时直接复用**：`OM_SCRAPLING_PYTHON` / `scrapling.json` / `%OM_KIT_HOME%\scrapling-venv` / `%OM_KIT_HOME%\scrapling-libs` / DSH 自带 Python（`~/.dsh/dsh-runtimes/*/dependencies/python/python.exe`）/ PATH 中的 `python`/`python3`。
 - **零 Python 环境也能装**（Windows x64）：找不到 Python 3.10+ 时自动下载官方便携版 Python 3.12.10 到 `%OM_KIT_HOME%\python-embed`，启用 `site` + `Lib\site-packages`，下载 `get-pip.py` 安装 pip，再把 Scrapling 装进该 Python；之后 `scrapling.json` 记录 `mode=embed`，无需用户改 PATH。非 Windows x64 或下载失败时给出明确提示，首次调用 `om_web_grab` 时再试。

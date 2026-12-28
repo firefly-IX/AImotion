@@ -32,6 +32,7 @@ function copyDir(src, dst) {
   fs.rmSync(dst, { recursive: true, force: true })
   fs.mkdirSync(dst, { recursive: true })
   for (const name of fs.readdirSync(src)) {
+    if (name === '__pycache__' || name === '.git' || name === 'node_modules' || name === '.DS_Store' || name === 'Thumbs.db' || name.endsWith('.pyc') || name.endsWith('.pyo') || name.endsWith('.log')) continue
     const s = path.join(src, name), d = path.join(dst, name)
     const st = fs.statSync(s)
     if (st.isDirectory()) copyDir(s, d)

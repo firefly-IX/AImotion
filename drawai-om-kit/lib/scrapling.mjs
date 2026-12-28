@@ -24,7 +24,7 @@ const STEALTH_MARK = 'OMGRAB_STEALTH_OK'
 const IS_WIN = process.platform === 'win32'
 const INSTALL_TIMEOUT_MS = 20 * 60 * 1000
 const MAX_OUTPUT = 16 * 1024 * 1024
-const FETCHER_SPEC = process.env.OM_KIT_FETCHER_SPEC || 'curl_cffi>=0.8'
+const FETCHER_SPEC = process.env.OM_KIT_FETCHER_SPEC || 'curl_cffi==0.17.1'
 const STEALTH_SPEC = 'scrapling[fetchers]==0.5.4'
 
 let resolvedCache = null
